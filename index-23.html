@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>Joe Translate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #000000;
+    --fg: #ffffff;
+    --dim: #8f8f8f;
+    --line: #2e2e2e;
+    --display: "Syne", "Arial Black", "Helvetica Neue", system-ui, sans-serif;
+    --body: "DM Sans", "Helvetica Neue", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html { background: var(--bg); }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--body);
+    min-height: 100vh;
+    padding: 28px 20px 48px;
+    display: flex;
+    justify-content: center;
+  }
+  main { width: 100%; max-width: 480px; }
+
+  .mark {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 72px;
+    line-height: 0.9;
+    letter-spacing: -3px;
+  }
+  .tagline { color: var(--dim); font-size: 16px; margin-top: 10px; }
+
+  /* language tiles */
+  .langs {
+    display: grid;
+    grid-template-columns: 1fr 46px 1fr;
+    gap: 8px;
+    align-items: center;
+    margin-top: 34px;
+  }
+  .tile {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 14px 16px 16px;
+    min-height: 88px;
+  }
+  .tile small { display: block; color: var(--dim); font-size: 14px; margin-bottom: 6px; }
+  .tile strong {
+    display: block;
+    font-family: var(--display);
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    overflow-wrap: anywhere;
+  }
+  .tile select {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    opacity: 0; font-size: 16px; cursor: pointer;
+  }
+  .tile:focus-within { border-color: var(--fg); }
+  .swap {
+    width: 46px; height: 46px; border-radius: 50%;
+    border: none; background: var(--fg); color: #000;
+    font-size: 20px; font-weight: 700; cursor: pointer;
+  }
+
+  /* mic */
+  .stage { display: flex; flex-direction: column; align-items: center; margin: 44px 0 36px; }
+  .mic-wrap {
+    position: relative; width: 200px; height: 200px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mic-wrap::before, .mic-wrap::after {
+    content: ""; position: absolute; border-radius: 50%;
+    border: 1px solid #3a3a3a; pointer-events: none;
+  }
+  .mic-wrap::before { inset: 18px; }
+  .mic-wrap::after { inset: 0; border-color: #222; }
+  .mic {
+    width: 124px; height: 124px; border-radius: 50%;
+    border: 3px solid var(--fg);
+    background: var(--fg); color: #000;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; position: relative; z-index: 1;
+    transition: background .15s, color .15s, transform .1s;
+  }
+  .mic:active { transform: scale(0.95); }
+  .mic.live { background: #000; color: var(--fg); }
+  .mic-wrap.live::before { animation: ring 1.6s ease-out infinite; border-color: var(--fg); }
+  .mic-wrap.live::after { animation: ring 1.6s ease-out .5s infinite; border-color: #777; }
+  @keyframes ring {
+    0% { transform: scale(0.72); opacity: 0.9; }
+    100% { transform: scale(1.18); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mic-wrap.live::before, .mic-wrap.live::after { animation: none; }
+  }
+  .status { margin-top: 20px; font-size: 16px; font-weight: 500; color: var(--dim); text-align: center; min-height: 24px; }
+
+  /* text */
+  section { border-top: 1px solid var(--line); padding: 20px 0 8px; }
+  section h2 { font-size: 15px; font-weight: 500; color: var(--dim); margin-bottom: 10px; }
+  .heard { font-size: 19px; line-height: 1.45; color: #c9c9c9; white-space: pre-wrap; min-height: 28px; }
+  .result {
+    font-family: var(--display);
+    font-size: 30px; font-weight: 700; line-height: 1.2; letter-spacing: -0.5px;
+    white-space: pre-wrap; min-height: 40px;
+  }
+  .empty { color: #555; }
+  .heard.empty, .result.empty { font-family: var(--body); font-size: 17px; font-weight: 400; letter-spacing: 0; }
+
+  /* voice choice */
+  .voice { margin-top: 24px; }
+  .voice h3 { font-size: 15px; font-weight: 500; color: var(--dim); margin-bottom: 10px; }
+  .seg { display: inline-flex; border: 1px solid #444; border-radius: 999px; padding: 4px; }
+  .seg button {
+    border: none; background: transparent; color: var(--fg);
+    font-family: var(--body); font-size: 16px; font-weight: 700;
+    padding: 10px 26px; border-radius: 999px; cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: var(--fg); color: #000; }
+  .hint { color: var(--dim); font-size: 14px; margin-top: 10px; min-height: 20px; line-height: 1.4; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .actions button {
+    font-family: var(--body); font-size: 16px; font-weight: 700;
+    padding: 13px 20px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--fg); background: transparent; color: var(--fg);
+  }
+  .actions button.primary { background: var(--fg); color: #000; }
+  .actions button:disabled { opacity: 0.3; cursor: default; }
+  [hidden] { display: none !important; }
+  #vnbox { margin-top: 16px; }
+  audio { width: 100%; filter: invert(1) grayscale(1); }
+
+  button:focus-visible, select:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
+
+  .tip { color: var(--dim); font-size: 15px; line-height: 1.55; margin-top: 30px; border-top: 1px solid var(--line); padding-top: 20px; }
+  .tip b { color: var(--fg); font-weight: 700; }
+  .owner { margin-top: 28px; font-size: 15px; font-weight: 700; text-align: center; letter-spacing: 0.2px; }
+
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .gearbtn {
+    margin-top: 6px; border: 1px solid #444; background: transparent; color: var(--fg);
+    font-family: var(--body); font-size: 15px; font-weight: 700;
+    padding: 10px 18px; border-radius: 999px; cursor: pointer;
+  }
+  .gearbtn[aria-expanded="true"] { background: var(--fg); color: #000; }
+  .settings { border: 1px solid var(--line); border-radius: 22px; padding: 6px 16px; margin-top: 22px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row strong { display: block; font-size: 16px; font-weight: 700; }
+  .row small { display: block; color: var(--dim); font-size: 14px; margin-top: 3px; line-height: 1.4; }
+  .switch {
+    flex: none; position: relative; width: 54px; height: 32px; border-radius: 999px;
+    border: 1px solid #555; background: transparent; cursor: pointer;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px;
+    border-radius: 50%; background: #777; transition: transform .15s, background .15s;
+  }
+  .switch[aria-checked="true"] { background: var(--fg); border-color: var(--fg); }
+  .switch[aria-checked="true"]::after { transform: translateX(22px); background: #000; }
+  .switch:disabled { opacity: 0.4; cursor: default; }
+
+  .photo { margin: 0 0 28px; }
+  .photobtn {
+    display: block; text-align: center; cursor: pointer;
+    border: 1px solid var(--fg); border-radius: 999px; padding: 16px;
+    font-size: 17px; font-weight: 700;
+  }
+  .photo .note { color: var(--dim); font-size: 14px; line-height: 1.5; margin-top: 10px; }
+  #photoPrev { display: block; width: 100%; max-height: 200px; object-fit: cover; border-radius: 18px; margin-top: 14px; filter: grayscale(1); }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <div class="mark">Joe</div>
+      <p class="tagline">Voice translator</p>
+    </div>
+    <button class="gearbtn" id="gear" aria-expanded="false" aria-controls="settings">Settings</button>
+  </div>
+
+  <div class="settings" id="settings" hidden>
+    <div class="row">
+      <div>
+        <strong>Play translation automatically</strong>
+        <small>Speaks it as soon as it is ready.</small>
+      </div>
+      <button class="switch" id="autoSw" role="switch" aria-checked="true" aria-label="Play translation automatically"></button>
+    </div>
+    <div class="row">
+      <div>
+        <strong>Pop-out dot</strong>
+        <small>A small dot that floats over other apps. A web page can't do this, so it turns on in the Android app.</small>
+      </div>
+      <button class="switch" id="popSw" role="switch" aria-checked="false" aria-label="Pop-out dot" disabled></button>
+    </div>
+  </div>
+
+  <div class="langs">
+    <label class="tile">
+      <small>They speak</small>
+      <strong id="fromName">English</strong>
+      <select id="from" aria-label="They speak"></select>
+    </label>
+    <button class="swap" id="swap" aria-label="Swap languages">⇄</button>
+    <label class="tile">
+      <small>Translate to</small>
+      <strong id="toName">Spanish</strong>
+      <select id="to" aria-label="Translate to"></select>
+    </label>
+  </div>
+
+  <div class="stage">
+    <div class="mic-wrap" id="micwrap">
+      <button class="mic" id="mic" aria-label="Start listening"></button>
+    </div>
+    <div class="status" id="status">Tap to start listening</div>
+  </div>
+
+  <div class="photo">
+    <label class="photobtn" for="photoIn">Translate a photo</label>
+    <input type="file" id="photoIn" accept="image/*" hidden>
+    <p class="note">Snap a sign, menu or message, or pick one from your gallery. Choose the language in the photo under "They speak".</p>
+    <img id="photoPrev" alt="Your photo" hidden>
+  </div>
+
+  <section>
+    <h2>Heard</h2>
+    <div class="heard empty" id="heard">Nothing yet</div>
+  </section>
+
+  <section>
+    <h2>Translation</h2>
+    <div class="result empty" id="result">Nothing yet</div>
+
+    <div class="voice">
+      <h3>Voice</h3>
+      <div class="seg" role="group" aria-label="Voice">
+        <button id="vf" aria-pressed="true">Female</button>
+        <button id="vm" aria-pressed="false">Male</button>
+      </div>
+      <div class="hint" id="vhint"></div>
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="speak" disabled>Play voice</button>
+      <button id="vn" disabled>Make voice note</button>
+      <button id="share" disabled>Share text</button>
+      <button id="copy" disabled>Copy</button>
+    </div>
+    <div id="vnbox" hidden>
+      <audio id="vnaudio" controls></audio>
+      <div class="actions">
+        <button class="primary" id="vnshare">Send voice note</button>
+        <button id="vnsave">Save to phone</button>
+      </div>
+    </div>
+  </section>
+
+  <p class="tip">
+    <b>For a WhatsApp voice note:</b> pick the language it is in under "They speak", tap the mic, then play the voice note on the loudspeaker next to your phone. Tap the mic again when it ends.
+  </p>
+
+  <p class="owner">Owner: Jeffrey Nwokoleme Chinonso</p>
+</main>
+
+<script>
+// Some previews (like inside chat apps) block speech. Keep the page from crashing there.
+if (!("speechSynthesis" in window)) {
+  window.speechSynthesis = { getVoices: () => [], cancel() {}, speak() {}, onvoiceschanged: null };
+}
+if (typeof window.SpeechSynthesisUtterance === "undefined") {
+  window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+}
+const LANGS = [
+  ["English", "en-US"], ["Spanish", "es-ES"], ["Bulgarian", "bg-BG"], ["German", "de-DE"],
+  ["French", "fr-FR"], ["Portuguese", "pt-PT"], ["Italian", "it-IT"], ["Dutch", "nl-NL"],
+  ["Polish", "pl-PL"], ["Russian", "ru-RU"], ["Ukrainian", "uk-UA"], ["Turkish", "tr-TR"],
+  ["Arabic", "ar-SA"], ["Hindi", "hi-IN"], ["Bengali", "bn-BD"], ["Chinese", "zh-CN"],
+  ["Japanese", "ja-JP"], ["Korean", "ko-KR"], ["Indonesian", "id-ID"], ["Swahili", "sw-KE"]
+];
+
+const $ = id => document.getElementById(id);
+const fromSel = $("from"), toSel = $("to"), mic = $("mic"), micwrap = $("micwrap");
+const statusEl = $("status"), heardEl = $("heard"), resultEl = $("result");
+const speakBtn = $("speak"), copyBtn = $("copy"), shareBtn = $("share"), vnBtn = $("vn");
+
+const MIC_ICON = '<svg viewBox="0 0 24 24" width="54" height="54" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>';
+const STOP_ICON = '<svg viewBox="0 0 24 24" width="46" height="46" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+mic.innerHTML = MIC_ICON;
+
+LANGS.forEach(([label, code]) => {
+  fromSel.add(new Option(label, code));
+  toSel.add(new Option(label, code));
+});
+fromSel.value = "en-US";
+toSel.value = "es-ES";
+
+const nameOf = code => LANGS.find(l => l[1] === code)[0];
+function refreshTiles() {
+  $("fromName").textContent = nameOf(fromSel.value);
+  $("toName").textContent = nameOf(toSel.value);
+}
+fromSel.onchange = toSel.onchange = refreshTiles;
+refreshTiles();
+
+const setText = (el, txt) => {
+  el.textContent = txt || "Nothing yet";
+  el.classList.toggle("empty", !txt);
+};
+function setButtons(on) {
+  speakBtn.disabled = copyBtn.disabled = shareBtn.disabled = vnBtn.disabled = !on;
+}
+
+$("swap").onclick = () => {
+  const f = fromSel.value;
+  fromSel.value = toSel.value;
+  toSel.value = f;
+  refreshTiles();
+};
+
+/* ---------- settings ---------- */
+const settings = { auto: true, gender: "female" };
+try {
+  const saved = JSON.parse(localStorage.getItem("joe-settings") || "{}");
+  if (typeof saved.auto === "boolean") settings.auto = saved.auto;
+  if (saved.gender === "male" || saved.gender === "female") settings.gender = saved.gender;
+} catch (_) {}
+function saveSettings() {
+  try { localStorage.setItem("joe-settings", JSON.stringify(settings)); } catch (_) {}
+}
+$("autoSw").setAttribute("aria-checked", settings.auto);
+$("autoSw").onclick = () => {
+  settings.auto = !settings.auto;
+  $("autoSw").setAttribute("aria-checked", settings.auto);
+  saveSettings();
+};
+$("gear").onclick = () => {
+  const open = $("settings").hidden;
+  $("settings").hidden = !open;
+  $("gear").setAttribute("aria-expanded", open);
+};
+
+/* ---------- voice (male / female) ---------- */
+let gender = "female";
+function setGender(g) {
+  gender = g;
+  $("vf").setAttribute("aria-pressed", g === "female");
+  $("vm").setAttribute("aria-pressed", g === "male");
+  $("vhint").textContent = "";
+  settings.gender = g;
+  saveSettings();
+}
+$("vf").onclick = () => setGender("female");
+$("vm").onclick = () => setGender("male");
+setGender(settings.gender);
+
+const FEMALE_RE = /female|woman|zira|samantha|susan|hazel|helena|monica|paulette|sabina|karen|victoria|amelie|alice|elena|laura|paola|lucia|katja|anna|yelena|tessa|moira|fiona|ioana|kalina|ivana/i;
+const MALE_RE = /(^|[^e])male|david|mark|james|george|daniel|diego|jorge|pablo|thomas|stefan|ivan|hans|guy|alex|fred|paul|pavel|filip|luca|cosimo|jordi|rishi|ravi|hemant/i;
+
+function makeUtterance(text, lang) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  const base = lang.split("-")[0].toLowerCase();
+  const pool = speechSynthesis.getVoices()
+    .filter(v => v.lang.toLowerCase().replace("_", "-").startsWith(base));
+  const isF = v => /female/i.test(v.name) || FEMALE_RE.test(v.name);
+  const isM = v => !isF(v) && MALE_RE.test(v.name);
+  const match = pool.find(gender === "female" ? isF : isM);
+  if (match) {
+    u.voice = match;
+    u.pitch = 1;
+    $("vhint").textContent = "Using a " + gender + " voice.";
+  } else {
+    u.pitch = gender === "female" ? 1.2 : 0.75;
+    $("vhint").textContent = "Your phone has no " + gender + " voice for " + nameOf(lang) + ", so the pitch is adjusted instead.";
+  }
+  return u;
+}
+speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+
+function speak(text, lang) {
+  speechSynthesis.cancel();
+  speechSynthesis.speak(makeUtterance(text, lang));
+}
+
+/* ---------- listening ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false, finalText = "", interim = "", endResolve = null;
+
+if (!SR) {
+  statusEl.textContent = "This browser can't listen. Open this page in Chrome on your phone.";
+  mic.disabled = true;
+}
+
+function startListening() {
+  finalText = ""; interim = "";
+  setText(heardEl, ""); setText(resultEl, "");
+  setButtons(false);
+  $("vnbox").hidden = true;
+  speechSynthesis.cancel();
+
+  rec = new SR();
+  rec.lang = fromSel.value;
+  rec.continuous = true;      // keep listening while you talk fast
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+
+  rec.onresult = e => {
+    // Android Chrome sends growing copies of the same phrase, so keep only the longest.
+    const parts = [];
+    for (let i = 0; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript.trim();
+      if (!t) continue;
+      const last = parts[parts.length - 1];
+      if (last && t.toLowerCase().startsWith(last.toLowerCase())) parts[parts.length - 1] = t;
+      else parts.push(t);
+    }
+    interim = parts.join(" ");
+    setText(heardEl, (finalText + interim).trim());
+  };
+  rec.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      listening = false;
+      updateMic();
+      statusEl.textContent = "Mic is blocked. Allow microphone access for this page, then try again.";
+    } else if (e.error === "language-not-supported") {
+      listening = false;
+      updateMic();
+      statusEl.textContent = "This phone can't listen in that language. Try another one.";
+    }
+  };
+  rec.onend = () => {
+    if (interim) { finalText += interim + " "; interim = ""; }
+    if (listening) { try { rec.start(); } catch (_) {} }  // restart at once if the phone stops it
+    else if (endResolve) endResolve();
+  };
+
+  listening = true;
+  updateMic();
+  try { rec.start(); } catch (_) {}
+}
+
+async function stopListening() {
+  listening = false;
+  updateMic();
+  // wait for the last words to arrive before translating
+  await new Promise(res => {
+    endResolve = res;
+    try { rec.stop(); } catch (_) { res(); }
+    setTimeout(res, 1800);
+  });
+  const said = (finalText + interim).trim();
+  if (!said) {
+    statusEl.textContent = "Didn't hear anything. Try again, a bit louder or closer.";
+    return;
+  }
+  setText(heardEl, said);
+  await runTranslate(said);
+}
+
+function updateMic() {
+  mic.classList.toggle("live", listening);
+  micwrap.classList.toggle("live", listening);
+  mic.innerHTML = listening ? STOP_ICON : MIC_ICON;
+  mic.setAttribute("aria-label", listening ? "Stop listening" : "Start listening");
+  if (listening) statusEl.textContent = "Listening… tap again to translate";
+  else if (!statusEl.textContent.startsWith("Mic") && !statusEl.textContent.startsWith("This")) statusEl.textContent = "Tap to start listening";
+}
+
+mic.onclick = () => (listening ? stopListening() : startListening());
+
+/* ---------- translating ---------- */
+async function translateWithClaude(text, from, to) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-6",
+      max_tokens: 1000,
+      messages: [{
+        role: "user",
+        content: `Translate the following ${from} text into ${to}. Reply with only the translation, nothing else.\n\n${text}`
+      }]
+    })
+  });
+  if (!res.ok) throw new Error("claude failed");
+  const data = await res.json();
+  const out = data.content.map(c => c.type === "text" ? c.text : "").join("").trim();
+  if (!out) throw new Error("empty");
+  return out;
+}
+
+async function translateWithMyMemory(text, fromCode, toCode) {
+  const pair = fromCode.split("-")[0] + "|" + toCode.split("-")[0];
+  const res = await fetch("https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text.slice(0, 450)) + "&langpair=" + pair);
+  if (!res.ok) throw new Error("mymemory failed");
+  const data = await res.json();
+  const out = data && data.responseData && data.responseData.translatedText;
+  if (!out) throw new Error("empty");
+  return out;
+}
+
+async function translateAny(text, fromCode, toCode) {
+  try {
+    return await translateWithClaude(text, nameOf(fromCode), nameOf(toCode));
+  } catch (_) {}
+  // free service has a size limit, so send long text in pieces
+  const chunks = [];
+  let cur = "";
+  for (const line of text.split(/\n+/)) {
+    const l = line.trim();
+    if (!l) continue;
+    if (cur && (cur + " " + l).length > 440) { chunks.push(cur); cur = l.slice(0, 440); }
+    else cur = cur ? cur + " " + l : l.slice(0, 440);
+  }
+  if (cur) chunks.push(cur);
+  const outs = [];
+  for (const c of chunks) outs.push(await translateWithMyMemory(c, fromCode, toCode));
+  return outs.join("\n");
+}
+
+async function runTranslate(text) {
+  statusEl.textContent = "Translating…";
+  const fromCode = fromSel.value, toCode = toSel.value;
+  let out;
+  try {
+    out = await translateAny(text, fromCode, toCode);
+  } catch (_) {
+    statusEl.textContent = "Couldn't translate. Check your internet and try again.";
+    return;
+  }
+  setText(resultEl, out);
+  setButtons(true);
+  statusEl.textContent = "Done. Tap the mic to listen again.";
+  if (settings.auto) speak(out, toCode);
+}
+
+/* ---------- buttons ---------- */
+speakBtn.onclick = () => speak(resultEl.textContent, toSel.value);
+
+copyBtn.onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(resultEl.textContent);
+    copyBtn.textContent = "Copied";
+    setTimeout(() => (copyBtn.textContent = "Copy"), 1500);
+  } catch (_) {
+    statusEl.textContent = "Couldn't copy. Press and hold the text to copy it.";
+  }
+};
+
+shareBtn.onclick = async () => {
+  const text = resultEl.textContent;
+  if (navigator.share) {
+    try { await navigator.share({ text }); } catch (_) {}
+  } else {
+    window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank");
+  }
+};
+
+let vnBlob = null;
+vnBtn.onclick = async () => {
+  const text = resultEl.textContent;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+  } catch (_) {
+    statusEl.textContent = "Mic is blocked. Allow microphone access, then try again.";
+    return;
+  }
+  const chunks = [];
+  const mr = new MediaRecorder(stream);
+  mr.ondataavailable = e => chunks.push(e.data);
+  mr.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    vnBlob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+    $("vnaudio").src = URL.createObjectURL(vnBlob);
+    $("vnbox").hidden = false;
+    statusEl.textContent = "Voice note ready. Play it, then tap Send voice note.";
+  };
+  statusEl.textContent = "Recording… stay quiet while the phone speaks. Turn the volume up.";
+  speechSynthesis.cancel();
+  const u = makeUtterance(text, toSel.value);
+  const finish = () => setTimeout(() => { if (mr.state !== "inactive") mr.stop(); }, 700);
+  u.onend = finish;
+  u.onerror = finish;
+  mr.start();
+  speechSynthesis.speak(u);
+};
+
+// Turn the recording into a WAV file, which WhatsApp and most apps accept.
+async function vnFile() {
+  try {
+    const buf = await vnBlob.arrayBuffer();
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const audio = await ctx.decodeAudioData(buf);
+    ctx.close();
+    const data = audio.getChannelData(0);
+    const sr = audio.sampleRate;
+    let peak = 0;
+    for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+    const gain = peak > 0 ? Math.min(0.9 / peak, 8) : 1;
+    const view = new DataView(new ArrayBuffer(44 + data.length * 2));
+    const str = (o, t) => { for (let i = 0; i < t.length; i++) view.setUint8(o + i, t.charCodeAt(i)); };
+    str(0, "RIFF"); view.setUint32(4, 36 + data.length * 2, true); str(8, "WAVE");
+    str(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, sr, true); view.setUint32(28, sr * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    str(36, "data"); view.setUint32(40, data.length * 2, true);
+    for (let i = 0; i < data.length; i++) {
+      const v = Math.max(-1, Math.min(1, data[i] * gain));
+      view.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+    }
+    return new File([view], "joe-voice-note.wav", { type: "audio/wav" });
+  } catch (_) {
+    const t = vnBlob.type;
+    const ext = t.includes("mp4") ? ".m4a" : t.includes("ogg") ? ".ogg" : ".webm";
+    return new File([vnBlob], "joe-voice-note" + ext, { type: t });
+  }
+}
+
+$("vnshare").onclick = async () => {
+  if (!vnBlob) return;
+  statusEl.textContent = "Preparing voice note…";
+  const file = await vnFile();
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      statusEl.textContent = "Voice note shared.";
+    } catch (e) {
+      statusEl.textContent = e.name === "AbortError"
+        ? "Sharing cancelled."
+        : "Couldn't share (" + e.name + "). Tap Save to phone, then attach it in WhatsApp.";
+    }
+  } else {
+    statusEl.textContent = "This browser can't share audio. Tap Save to phone, then attach it in WhatsApp.";
+  }
+};
+
+$("vnsave").onclick = async () => {
+  if (!vnBlob) return;
+  const file = await vnFile();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  statusEl.textContent = "Saved to your phone. In WhatsApp, tap the paperclip, then Audio, and pick it.";
+};
+
+/* ---------- photo translate ---------- */
+const TESS = {
+  "en-US": "eng", "es-ES": "spa", "bg-BG": "bul", "de-DE": "deu", "fr-FR": "fra",
+  "pt-PT": "por", "it-IT": "ita", "nl-NL": "nld", "pl-PL": "pol", "ru-RU": "rus",
+  "uk-UA": "ukr", "tr-TR": "tur", "ar-SA": "ara", "hi-IN": "hin", "bn-BD": "ben",
+  "zh-CN": "chi_sim", "ja-JP": "jpn", "ko-KR": "kor", "id-ID": "ind", "sw-KE": "swa"
+};
+
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    if (window.Tesseract) return res();
+    const el = document.createElement("script");
+    el.src = src; el.onload = res; el.onerror = rej;
+    document.head.appendChild(el);
+  });
+}
+
+async function shrinkImage(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * sc);
+    c.height = Math.round(bmp.height * sc);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+  } catch (_) { return file; }
+}
+
+$("photoIn").onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  if (listening) { listening = false; updateMic(); try { rec.stop(); } catch (_) {} }
+  $("photoPrev").src = URL.createObjectURL(file);
+  $("photoPrev").hidden = false;
+  setText(heardEl, ""); setText(resultEl, "");
+  setButtons(false);
+  $("vnbox").hidden = true;
+  statusEl.textContent = "Loading the photo reader…";
+  try {
+    await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
+  } catch (_) {
+    statusEl.textContent = "Couldn't load the photo reader. Check your internet and try again.";
+    return;
+  }
+  let text = "";
+  try {
+    const img = await shrinkImage(file);
+    const worker = await Tesseract.createWorker(TESS[fromSel.value], 1, {
+      logger: m => {
+        if (m.status === "recognizing text") statusEl.textContent = "Reading the photo… " + Math.round(m.progress * 100) + "%";
+        else statusEl.textContent = "Getting ready…";
+      }
+    });
+    const result = await worker.recognize(img);
+    text = result.data.text;
+    await worker.terminate();
+  } catch (_) {
+    statusEl.textContent = "Couldn't read that photo. Try again with a clearer one.";
+    return;
+  }
+  const clean = text.replace(/\n{2,}/g, "\n").trim();
+  if (!clean) {
+    statusEl.textContent = "No text found. Get closer, and check that \"They speak\" matches the language in the photo.";
+    return;
+  }
+  setText(heardEl, clean);
+  await runTranslate(clean);
+};
+</script>
+</body>
+</html>
